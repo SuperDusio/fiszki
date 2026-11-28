@@ -120,6 +120,16 @@ h2.sub { margin: 20px 0 8px; color: var(--muted); }
 }
 .pick { width: 20px; height: 20px; accent-color: var(--primary); }
 .mix-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+textarea {
+  font: inherit;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  width: 100%;
+  resize: vertical;
+}
 
 .row { display: flex; gap: 8px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
@@ -311,31 +321,6 @@ input[type="range"] {
   text-align: center;
 }
 #toast.show { transform: translate(-50%, 0); }
-
-.scan-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.55);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  z-index: 30;
-}
-.scan-box {
-  background: var(--card);
-  color: var(--text);
-  border-radius: 16px;
-  padding: 16px;
-  width: 100%;
-  max-width: 560px;
-  max-height: 90vh;
-  overflow: auto;
-}
-.scan-list { display: flex; flex-direction: column; gap: 6px; }
-.scan-row { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px; align-items: center; }
-.scan-row input[type="text"], .scan-row input:not([type]) { padding: 8px 10px; font-size: 0.95rem; }
-.scan-check { width: 20px; height: 20px; accent-color: var(--primary); }
 
   </style>
 </head>
@@ -768,13 +753,16 @@ function renderCategory() {
     <section class="panel">
       <button class="btn primary big" data-act="study" data-ids="${c.id}" ${c.words.length ? '' : 'disabled'}>▶ Ucz się (${c.words.length} słówek)</button>
     </section>
-    ${IS_PHONE ? `
     <section class="panel">
-      <button class="btn big" data-act="scanStart">📷 Skanuj słówka (aparat)</button>
-      <p class="meta" style="text-align:left">Zrób zdjęcie listy słówek. Przed zapisem zobaczysz rozpoznane pary i będziesz mógł je poprawić.</p>
-    </section>` : ''}
+      <h2>Dodaj wiele słówek naraz</h2>
+      <p class="meta" style="text-align:left">Jedno słówko w linii, w formie: angielski | polski</p>
+      <form data-form="bulk" class="stack">
+        <textarea name="bulk" rows="8" placeholder="book | książka&#10;pen | długopis&#10;cat | kot" required></textarea>
+        <button class="btn primary">Dodaj słówka do kategorii</button>
+      </form>
+    </section>
     <section class="panel">
-      <h2>Dodaj słówka</h2>
+      <h2>Dodaj jedno słówko</h2>
       <form data-form="word" class="stack">
         <input name="en" placeholder="Po angielsku, np. apple" required maxlength="100" autocomplete="off">
         <input name="pl" placeholder="Po polsku, np. jabłko" required maxlength="100" autocomplete="off">
@@ -872,6 +860,29 @@ function renderSettings() {
     </section>`;
 }
 
+// Masowe dodawanie do bieżącej kategorii: linie "angielski | polski"
+function bulkAdd(catId, text) {
+  const c = cat(catId);
+  if (!c) return;
+  let added = 0;
+  let skipped = 0;
+  text.split(/\r?\n/).forEach(line => {
+    if (!line.trim()) return;
+    const parts = line.split(/\t|\|/).map(s => s.trim());
+    const en = parts[0] || '';
+    const pl = parts.slice(1).join(' ').trim();
+    if (!en || !pl || c.words.some(w => w.en.toLowerCase() === en.toLowerCase())) {
+      skipped++;
+      return;
+    }
+    c.words.push({ id: uid(), en, pl, known: false });
+    added++;
+  });
+  save();
+  toast(`Dodano słówek: ${added}` + (skipped ? ` (pominięto: ${skipped})` : ''));
+  render();
+}
+
 // Dodaje gotowe słówka: tworzy brakujące kategorie, pomija duplikaty
 function importPreset() {
   if (!confirm(`Dodać ${PRESET_WORDS.length} gotowych słówek? Istniejące słówka nie zostaną zduplikowane.`)) return;
@@ -891,151 +902,6 @@ function importPreset() {
   });
   save();
   alert(`Dodano słówek: ${added}`);
-  render();
-}
-
-// ===== Skanowanie słówek (aparat + rozpoznawanie tekstu w przeglądarce) =====
-const IS_PHONE = window.matchMedia('(pointer: coarse)').matches;
-const TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-
-const scanInput = document.createElement('input');
-scanInput.type = 'file';
-scanInput.accept = 'image/*';
-scanInput.setAttribute('capture', 'user'); // przedni aparat
-scanInput.hidden = true;
-document.body.appendChild(scanInput);
-scanInput.addEventListener('change', () => {
-  const file = scanInput.files[0];
-  scanInput.value = '';
-  if (file) runScan(file, view.id);
-});
-
-function showScanBox(html) {
-  let o = document.getElementById('scan');
-  if (!o) {
-    o = document.createElement('div');
-    o.id = 'scan';
-    o.className = 'scan-overlay';
-    document.body.appendChild(o);
-  }
-  o.innerHTML = `<div class="scan-box">${html}</div>`;
-}
-function closeScan() {
-  const o = document.getElementById('scan');
-  if (o) o.remove();
-}
-
-function loadTesseract() {
-  if (window.Tesseract) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = TESS_URL;
-    s.onload = resolve;
-    s.onerror = () => reject(new Error('Nie udało się pobrać modułu rozpoznawania (potrzebny internet przy pierwszym użyciu).'));
-    document.head.appendChild(s);
-  });
-}
-
-async function runScan(file, catId) {
-  showScanBox(`<h2>Rozpoznaję tekst…</h2><p class="meta">Pierwszy raz może to potrwać kilkanaście sekund.</p>`);
-  try {
-    await loadTesseract();
-    const worker = await Tesseract.createWorker(['eng', 'pol']);
-    const { data } = await worker.recognize(file);
-    await worker.terminate();
-    showReview(catId, parseScan(data.text));
-  } catch (err) {
-    showScanBox(`<h2>Nie udało się</h2><p>${esc(err.message || err)}</p>
-      <button class="btn primary" data-act="scanClose">Zamknij</button>`);
-  }
-}
-
-// Polskie znaki albo typowe polskie słowa = to jest polski tekst
-const PL_WORDS = /\b(się|nie|jest|dla|lub|jak|że|nad|pod|bez|przez|przy|oraz|jest)\b/i;
-function isPolish(s) { return /[ąćęłńóśźż]/i.test(s) || PL_WORDS.test(s); }
-
-// Rozdziela linie na pary "angielski – polski"
-// Format podręcznika: "angielski /transkrypcja/ polski". Pozycja może mieć 2 linie.
-function parseScan(text) {
-  const lines = text.split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(l => l.length > 1);
-  const entries = [];
-  for (const l of lines) {
-    const body = l.replace(/^\|\s*/, '');
-    const hadPipe = body !== l;
-    // Nowa pozycja: zaczyna się literą i ma transkrypcję " /", albo wielką literą bez kreski
-    const latinStart = /^[A-Za-z]/.test(body);
-    const hasIpa = /\s\//.test(body) || (/\//.test(body) && !hadPipe) || /\d/.test(body); // ślad transkrypcji
-    const isNew = latinStart && (hasIpa || (!hadPipe && /^[A-Z]/.test(body)));
-    if (isNew || !entries.length) entries.push(body);
-    else entries[entries.length - 1] += ' ' + body;
-  }
-  return entries.map(parseEntry).filter(r => /[A-Za-z]/.test(r.en) && (r.en || r.pl));
-}
-
-function parseEntry(raw) {
-  const s = raw.replace(/[|\[\]‘’]/g, ' ').replace(/\s+/g, ' ').trim();
-  let en = s;
-  let rest = '';
-  const m = s.match(/\s\/{1,2}/); // początek transkrypcji
-  if (m) {
-    en = s.slice(0, m.index);
-    rest = s.slice(m.index + m[0].length);
-    const close = rest.lastIndexOf('/ '); // koniec transkrypcji przed polskim tłumaczeniem
-    if (close >= 0) rest = rest.slice(close + 2);
-    else rest = rest.split(' ').filter(t => !/[\/:ˈˌəɪʊʌɒæɑɔɛŋθðʃʒɡɜ'\d]/.test(t)).join(' ');
-  } else {
-    // bez transkrypcji: pierwsze słowo z polskim znakiem zaczyna tłumaczenie
-    const toks = s.split(' ');
-    const idx = toks.findIndex(t => /[ąćęłńóśźż]/i.test(t));
-    if (idx > 0) { en = toks.slice(0, idx).join(' '); rest = toks.slice(idx).join(' '); }
-  }
-  // usuń pojedyncze śmieci z początku tłumaczenia (np. "i" po ukośniku)
-  const toks = rest.split(' ').filter(Boolean);
-  while (toks.length && toks[0].length === 1 && !/[wzoa]/i.test(toks[0])) toks.shift();
-  let pl = toks.join(' ');
-  en = en.replace(/[\/\s]+$/, '').trim();
-  if (pl && isPolish(en) && !isPolish(pl)) [en, pl] = [pl, en];
-  return { en, pl };
-}
-
-function showReview(catId, rows) {
-  if (!rows.length) {
-    showScanBox(`<h2>Nic nie rozpoznano</h2><p>Spróbuj zrobić wyraźniejsze zdjęcie, dobrze oświetlone i bez cieni.</p>
-      <button class="btn primary" data-act="scanClose">Zamknij</button>`);
-    return;
-  }
-  const list = rows.map((r, i) => `
-    <div class="scan-row">
-      <input type="checkbox" class="scan-check" data-i="${i}" checked>
-      <input class="scan-en" value="${esc(r.en)}" placeholder="po angielsku">
-      <input class="scan-pl" value="${esc(r.pl)}" placeholder="po polsku">
-    </div>`).join('');
-  showScanBox(`
-    <h2>Rozpoznane słówka (${rows.length})</h2>
-    <p class="meta" style="text-align:left">Popraw błędy, odznacz zbędne wiersze. Puste pola nie zostaną dodane.</p>
-    <div class="scan-list">${list}</div>
-    <div class="row" style="margin-top:12px">
-      <button class="btn" data-act="scanClose">Anuluj</button>
-      <button class="btn primary" data-act="scanSave" data-id="${catId}">Dodaj zaznaczone</button>
-    </div>`);
-}
-
-function saveScan(catId) {
-  const c = cat(catId);
-  if (!c) return closeScan();
-  let added = 0;
-  document.querySelectorAll('#scan .scan-row').forEach(row => {
-    if (!row.querySelector('.scan-check').checked) return;
-    const en = row.querySelector('.scan-en').value.trim();
-    const pl = row.querySelector('.scan-pl').value.trim();
-    if (!en || !pl) return;
-    if (c.words.some(w => w.en.toLowerCase() === en.toLowerCase())) return;
-    c.words.push({ id: uid(), en, pl, known: false });
-    added++;
-  });
-  save();
-  closeScan();
-  toast(`Dodano słówek: ${added}`);
   render();
 }
 
@@ -1093,9 +959,6 @@ document.addEventListener('click', e => {
     case 'musicToggle': toggleMusic(); break;
     case 'testVoice': speak('Hello! This is a voice test.', 'en-US'); break;
     case 'importPreset': importPreset(); break;
-    case 'scanStart': scanInput.click(); break;
-    case 'scanClose': closeScan(); break;
-    case 'scanSave': saveScan(id); break;
   }
 });
 
@@ -1109,6 +972,9 @@ document.addEventListener('submit', e => {
     state.categories.push({ id: uid(), name, words: [] });
     save();
     render();
+  }
+  if (f.dataset.form === 'bulk') {
+    bulkAdd(view.id, String(d.get('bulk')));
   }
   if (f.dataset.form === 'word') {
     const en = String(d.get('en')).trim();
