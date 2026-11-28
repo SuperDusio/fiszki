@@ -955,19 +955,47 @@ const PL_WORDS = /\b(się|nie|jest|dla|lub|jak|że|nad|pod|bez|przez|przy|oraz|j
 function isPolish(s) { return /[ąćęłńóśźż]/i.test(s) || PL_WORDS.test(s); }
 
 // Rozdziela linie na pary "angielski – polski"
+// Format podręcznika: "angielski /transkrypcja/ polski". Pozycja może mieć 2 linie.
 function parseScan(text) {
-  return text.split(/\r?\n/)
-    .map(l => l.trim())
-    .filter(l => l.length > 1)
-    .map(line => {
-      let parts = line.split(/\s{2,}|\t|\s*[|]\s*|\s+[-–—:]\s+/).map(p => p.trim()).filter(Boolean);
-      if (parts.length === 1 && /^\S+\s+\S+$/.test(line)) parts = line.split(/\s+/); // "apple jabłko"
-      let en = parts[0] || '';
-      let pl = parts.length >= 2 ? parts.slice(1).join(' ') : '';
-      if (pl && isPolish(en) && !isPolish(pl)) [en, pl] = [pl, en]; // zamiana, gdy kolejność jest odwrotna
-      return { en, pl };
-    })
-    .filter(r => /[A-Za-zĄ-ż]/.test(r.en + r.pl));
+  const lines = text.split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(l => l.length > 1);
+  const entries = [];
+  for (const l of lines) {
+    const body = l.replace(/^\|\s*/, '');
+    const hadPipe = body !== l;
+    // Nowa pozycja: zaczyna się literą i ma transkrypcję " /", albo wielką literą bez kreski
+    const latinStart = /^[A-Za-z]/.test(body);
+    const hasIpa = /\s\//.test(body) || (/\//.test(body) && !hadPipe) || /\d/.test(body); // ślad transkrypcji
+    const isNew = latinStart && (hasIpa || (!hadPipe && /^[A-Z]/.test(body)));
+    if (isNew || !entries.length) entries.push(body);
+    else entries[entries.length - 1] += ' ' + body;
+  }
+  return entries.map(parseEntry).filter(r => /[A-Za-z]/.test(r.en) && (r.en || r.pl));
+}
+
+function parseEntry(raw) {
+  const s = raw.replace(/[|\[\]‘’]/g, ' ').replace(/\s+/g, ' ').trim();
+  let en = s;
+  let rest = '';
+  const m = s.match(/\s\/{1,2}/); // początek transkrypcji
+  if (m) {
+    en = s.slice(0, m.index);
+    rest = s.slice(m.index + m[0].length);
+    const close = rest.lastIndexOf('/ '); // koniec transkrypcji przed polskim tłumaczeniem
+    if (close >= 0) rest = rest.slice(close + 2);
+    else rest = rest.split(' ').filter(t => !/[\/:ˈˌəɪʊʌɒæɑɔɛŋθðʃʒɡɜ'\d]/.test(t)).join(' ');
+  } else {
+    // bez transkrypcji: pierwsze słowo z polskim znakiem zaczyna tłumaczenie
+    const toks = s.split(' ');
+    const idx = toks.findIndex(t => /[ąćęłńóśźż]/i.test(t));
+    if (idx > 0) { en = toks.slice(0, idx).join(' '); rest = toks.slice(idx).join(' '); }
+  }
+  // usuń pojedyncze śmieci z początku tłumaczenia (np. "i" po ukośniku)
+  const toks = rest.split(' ').filter(Boolean);
+  while (toks.length && toks[0].length === 1 && !/[wzoa]/i.test(toks[0])) toks.shift();
+  let pl = toks.join(' ');
+  en = en.replace(/[\/\s]+$/, '').trim();
+  if (pl && isPolish(en) && !isPolish(pl)) [en, pl] = [pl, en];
+  return { en, pl };
 }
 
 function showReview(catId, rows) {
