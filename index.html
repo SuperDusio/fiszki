@@ -679,7 +679,10 @@ function renderHome() {
       <button class="btn primary big" data-act="mixSel" ${selCount ? '' : 'disabled'}>▶ Mieszaj zaznaczone (${selCount})</button>
     </section>
     <div class="cols">${cols}</div>`
-    : '<p class="empty">Nie masz jeszcze kategorii. Dodaj pierwszą powyżej.</p>'}`;
+    : `<section class="panel center">
+        <p class="empty">Nie masz jeszcze kategorii. Dodaj pierwszą powyżej albo wczytaj gotowe.</p>
+        <button class="btn primary big" data-act="importPreset">+ Dodaj gotowe słówka (${PRESET_WORDS.length})</button>
+      </section>`}`;
 }
 
 function renderCategory() {
