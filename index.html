@@ -295,6 +295,23 @@ input[type="range"] {
 .slider output { color: var(--muted); }
 .panel .btn { margin-top: 4px; }
 
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translate(-50%, 150%);
+  max-width: 90vw;
+  background: var(--card);
+  color: var(--text);
+  padding: 12px 18px;
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  transition: transform 0.3s;
+  z-index: 20;
+  text-align: center;
+}
+#toast.show { transform: translate(-50%, 0); }
+
   </style>
 </head>
 <body>
@@ -493,17 +510,44 @@ function cat(id) { return state.categories.find(c => c.id === id); }
 
 // ===== Lektor (wbudowany syntezator mowy przeglądarki) =====
 function speak(text, lang) {
-  if (!('speechSynthesis' in window)) return;
+  if (!('speechSynthesis' in window)) return toast('Ta przeglądarka nie ma lektora (syntezatora mowy)');
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = lang;
   u.rate = 0.9;
   u.volume = state.settings.voiceVol;
+  u.onerror = e => {
+    if (e.error !== 'interrupted' && e.error !== 'canceled') toast('Lektor nie działa: ' + e.error);
+  };
   const voices = speechSynthesis.getVoices();
   const voice = voices.find(v => v.lang.replace('_', '-').startsWith(lang) && /natural|google|premium|enhanced/i.test(v.name))
     || voices.find(v => v.lang.startsWith(lang.slice(0, 2)));
   if (voice) u.voice = voice;
   speechSynthesis.speak(u);
+}
+
+// Telefony (iOS, Android) pozwalają mówić dopiero po dotknięciu ekranu.
+// Pierwsze dotknięcie "odblokowuje" lektora pustym dźwiękiem.
+let speechUnlocked = false;
+function unlockSpeech() {
+  if (speechUnlocked || !('speechSynthesis' in window)) return;
+  speechUnlocked = true;
+  const u = new SpeechSynthesisUtterance(' ');
+  u.volume = 0;
+  speechSynthesis.speak(u);
+}
+
+function toast(msg) {
+  let t = document.getElementById('toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'toast';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove('show'), 4000);
 }
 
 // ===== Muzyka w tle (generowana w przeglądarce, bez plików) =====
@@ -911,6 +955,7 @@ document.addEventListener('input', e => {
 
 // Muzyka startuje dopiero po pierwszym dotknięciu (wymóg przeglądarek)
 document.addEventListener('pointerdown', () => {
+  unlockSpeech();
   if (state.settings.musicOn && !music.timer) musicStart();
 });
 
