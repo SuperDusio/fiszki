@@ -305,6 +305,169 @@ const KEY = 'fiszki.v1';
 const APP_DEFAULTS = { theme: 'light', musicOn: false, musicVol: 0.3, voiceVol: 1 };
 const SPACING = 4; // po "Źle" fiszka wraca po 4 innych fiszkach
 
+// Gotowy zestaw słówek: "kategoria | po angielsku | po polsku"
+const PRESET_WORDS = `
+Przedmioty szkolne | Art | plastyka
+Przedmioty szkolne | foreign languages | języki obce
+Przedmioty szkolne | Geography | geografia
+Przedmioty szkolne | History | historia
+Przedmioty szkolne | IT / Information Technology | informatyka
+Przedmioty szkolne | Literature | literatura
+Przedmioty szkolne | Mathematics / Maths | matematyka
+Przedmioty szkolne | Music | muzyka
+Przedmioty szkolne | PE / Physical Education | wychowanie fizyczne
+Przedmioty szkolne | RE / Religious Education | religia
+Przedmioty szkolne | Science (Biology/Chemistry/Physics) | nauki ścisłe (biologia, chemia, fizyka)
+Przedmioty szkolne | subject | przedmiot szkolny
+Typy szkół | nursery school / kindergarten | przedszkole
+Typy szkół | pre-school | przedszkole
+Typy szkół | primary school | szkoła podstawowa
+Typy szkół | private school | szkoła prywatna
+Typy szkół | public school | szkoła publiczna
+Typy szkół | secondary school | szkoła średnia
+Typy szkół | state school | szkoła państwowa
+Typy szkół | university | uniwersytet
+Miejsca w szkole | canteen | stołówka
+Miejsca w szkole | classroom | klasa
+Miejsca w szkole | cloakroom | szatnia
+Miejsca w szkole | common room | pokój nauczycielski / świetlica
+Miejsca w szkole | computer room | pracownia komputerowa
+Miejsca w szkole | corridor | korytarz
+Miejsca w szkole | gym / gymnasium | sala gimnastyczna
+Miejsca w szkole | hall | aula
+Miejsca w szkole | library | biblioteka
+Miejsca w szkole | locker | szafka
+Miejsca w szkole | office | sekretariat
+Miejsca w szkole | playground | boisko do zabawy
+Miejsca w szkole | science lab | sala do nauki biologii, chemii, fizyki
+Miejsca w szkole | sports field | boisko sportowe
+Miejsca w szkole | staff room | pokój nauczycielski
+Przybory i sprzęty | blackboard / board | tablica
+Przybory i sprzęty | class register | dziennik lekcyjny
+Przybory i sprzęty | coloured pencils | kredki
+Przybory i sprzęty | desk | ławka szkolna / biurko
+Przybory i sprzęty | dictionary | słownik
+Przybory i sprzęty | glue | klej
+Przybory i sprzęty | notebook / exercise book | zeszyt
+Przybory i sprzęty | PE kit | strój gimnastyczny
+Przybory i sprzęty | pencil case | piórnik
+Przybory i sprzęty | rubber | gumka
+Przybory i sprzęty | ruler | linijka
+Przybory i sprzęty | scissors | nożyczki
+Przybory i sprzęty | school bag | torba szkolna
+Przybory i sprzęty | school equipment | sprzęt szkolny
+Przybory i sprzęty | textbook / coursebook | podręcznik
+Przybory i sprzęty | whiteboard | tablica (biała)
+Pracownicy szkoły | caretaker | woźny / woźna
+Pracownicy szkoły | classmate / schoolmate | kolega / koleżanka z klasy
+Pracownicy szkoły | form teacher / tutor | wychowawca
+Pracownicy szkoły | head teacher / headmaster / headmistress | dyrektor / dyrektorka
+Pracownicy szkoły | librarian | bibliotekarz / bibliotekarka
+Pracownicy szkoły | professor | profesor / wykładowca akademicki
+Pracownicy szkoły | schoolboy / schoolgirl / student / pupil | uczeń / uczennica
+Pracownicy szkoły | (teaching) staff | grono pedagogiczne
+Oceny i egzaminy | average | przeciętny, średni
+Oceny i egzaminy | cheat in an exam | ściągać na egzaminie
+Oceny i egzaminy | class test | klasówka, sprawdzian
+Oceny i egzaminy | fail an exam | nie zdać egzaminu
+Oceny i egzaminy | final exam / examination | egzamin końcowy
+Oceny i egzaminy | get an A / a B / an F | dostać szóstkę / piątkę / jedynkę
+Oceny i egzaminy | get the results of (sth) | dostać wyniki (czegoś)
+Oceny i egzaminy | mark / grade | stopień, ocena szkolna
+Oceny i egzaminy | oral exam | egzamin ustny
+Oceny i egzaminy | pass an exam | zdać egzamin
+Oceny i egzaminy | prepare for exams | przygotowywać się do egzaminów
+Oceny i egzaminy | retake an exam | ponownie przystępować do egzaminu
+Oceny i egzaminy | revise for (exams) | powtarzać / uczyć się do egzaminów
+Oceny i egzaminy | school-leaving exam | egzamin na koniec nauki w szkole
+Oceny i egzaminy | school report | świadectwo szkolne
+Oceny i egzaminy | short test | kartkówka
+Oceny i egzaminy | study / prepare for | uczyć się / przygotowywać się do
+Oceny i egzaminy | swot | wkuwać (do testu)
+Oceny i egzaminy | take an exam | przystępować do egzaminu
+Oceny i egzaminy | written exam | egzamin pisemny
+Życie szkolne | after-school activities / club | zajęcia pozalekcyjne / kółko zainteresowań
+Życie szkolne | attend | uczęszczać
+Życie szkolne | begin school | rozpocząć szkołę
+Życie szkolne | (lunch) break | przerwa (na lunch)
+Życie szkolne | competition | konkurs, olimpiada
+Życie szkolne | compulsory | obowiązkowy
+Życie szkolne | concentrate | skupić się
+Życie szkolne | disturb | przeszkadzać
+Życie szkolne | extra activities | zajęcia dodatkowe
+Życie szkolne | graduation ceremony | uroczystość rozdania świadectw
+Życie szkolne | optional | nieobowiązkowy, dobrowolny
+Życie szkolne | parent-teacher meeting | wywiadówka
+Życie szkolne | school trip | wycieczka szkolna
+Życie szkolne | school uniform | mundurek szkolny
+Życie szkolne | summer / winter holiday | wakacje / ferie
+Życie szkolne | timetable | plan lekcji
+Życie szkolne | set books | lektury szkolne
+Życie szkolne | term | semestr
+Przymiotniki | (un)ambitious | (mało) ambitny
+Przymiotniki | average | przeciętny
+Przymiotniki | creative | kreatywny
+Przymiotniki | demanding | wymagający
+Przymiotniki | easy-going | spokojny, wyluzowany
+Przymiotniki | excellent | doskonały, znakomity
+Przymiotniki | (un)fair | (nie)sprawiedliwy
+Przymiotniki | gifted | uzdolniony
+Przymiotniki | hard-working | pracowity
+Przymiotniki | (un)helpful | (nie)pomocny
+Przymiotniki | (dis)honest | (nie)uczciwy
+Przymiotniki | lazy | leniwy
+Przymiotniki | (im)patient | (nie)cierpliwy
+Przymiotniki | (un)punctual | (nie)punktualny
+Przymiotniki | respected | szanowany
+Przymiotniki | (dis)respectful | (lekceważący) / pełen szacunku
+Przymiotniki | strict | surowy
+Przymiotniki | talented | utalentowany
+Przymiotniki | (in)tolerant | (nie)tolerancyjny
+Przymiotniki | understanding | wyrozumiały
+Przymiotniki | weird | dziwny
+Zwroty | be absent from school | być nieobecnym w szkole
+Zwroty | be good / bad at sth | być dobrym / kiepskim z czegoś
+Zwroty | be in (real) trouble | mieć (poważne) kłopoty
+Zwroty | be late for school | spóźnić się do szkoły
+Zwroty | be well prepared | być dobrze przygotowanym
+Zwroty | copy homework | odpisać pracę domową
+Zwroty | do an exercise / a task | robić ćwiczenie / zadanie
+Zwroty | do well / badly in a test | dobrze / źle poradzić sobie na teście
+Zwroty | do your best | dać z siebie wszystko
+Zwroty | do your homework | odrabiać pracę domową
+Zwroty | fall behind (with sth) | mieć zaległości (w czymś)
+Zwroty | get into secondary school | dostać się do szkoły średniej
+Zwroty | get ready | przygotowywać się
+Zwroty | have / take a break | zrobić sobie przerwę
+Zwroty | learn by heart | uczyć się na pamięć
+Zwroty | leave school | rzucić szkołę
+Zwroty | look sth up | wyszukać coś (np. w słowniku)
+Zwroty | make a mistake | zrobić błąd
+Zwroty | make progress | robić postępy
+Zwroty | make / take notes | robić notatki
+Zwroty | miss lessons | opuszczać lekcje
+Zwroty | participate / take part in sth | brać w czymś udział
+Zwroty | pay attention to sb / sth | zwracać uwagę na kogoś / coś
+Zwroty | play truant | wagarować
+Zwroty | study hard | uczyć się pilnie
+Zwroty | take the register | sprawdzać listę obecności
+Zwroty | write an essay | napisać wypracowanie
+Inne | ability | umiejętność
+Inne | air traffic controller | kontroler lotów
+Inne | aviation | lotnictwo
+Inne | cause | powodować
+Inne | contain | zawierać
+Inne | crossword | krzyżówka
+Inne | depend on | zależeć od
+Inne | expand | zwiększać
+Inne | latest research | najnowsze badania
+Inne | misunderstanding | nieporozumienie
+Inne | result in sth | spowodować coś
+Inne | set | zestaw
+Inne | stick | kleić się, przylegać
+Inne | up-to-date | aktualny, nowoczesny
+`.trim().split('\n').map(line => line.split('|').map(s => s.trim()));
+
 let state = loadState();
 let view = { name: 'home' };
 let flipped = false;
@@ -624,7 +787,34 @@ function renderSettings() {
         <input type="range" min="0" max="100" value="${voicePct}" data-setting="voiceVol">
       </label>
       <button class="btn" data-act="testVoice">🔊 Przetestuj lektora</button>
+    </section>
+    <section class="panel">
+      <h2>Gotowe słówka</h2>
+      <p class="meta" style="text-align:left">Dodaje gotowe kategorie i słówka. Istniejące słówka nie zostaną zduplikowane.</p>
+      <button class="btn primary" data-act="importPreset">+ Dodaj gotowe słówka (${PRESET_WORDS.length})</button>
     </section>`;
+}
+
+// Dodaje gotowe słówka: tworzy brakujące kategorie, pomija duplikaty
+function importPreset() {
+  if (!confirm(`Dodać ${PRESET_WORDS.length} gotowych słówek? Istniejące słówka nie zostaną zduplikowane.`)) return;
+  let added = 0;
+  PRESET_WORDS.forEach(([catName, en, pl]) => {
+    if (!catName || !en || !pl) return;
+    let c = state.categories.find(x => x.name === catName);
+    if (!c) {
+      c = { id: uid(), name: catName, words: [] };
+      state.categories.push(c);
+    }
+    const exists = c.words.some(w => w.en.toLowerCase() === en.toLowerCase());
+    if (!exists) {
+      c.words.push({ id: uid(), en, pl, known: false });
+      added++;
+    }
+  });
+  save();
+  alert(`Dodano słówek: ${added}`);
+  render();
 }
 
 // ===== Obsługa zdarzeń =====
@@ -680,6 +870,7 @@ document.addEventListener('click', e => {
       break;
     case 'musicToggle': toggleMusic(); break;
     case 'testVoice': speak('Hello! This is a voice test.', 'en-US'); break;
+    case 'importPreset': importPreset(); break;
   }
 });
 
