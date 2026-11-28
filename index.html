@@ -47,7 +47,7 @@ html, body {
 }
 
 #app {
-  max-width: 560px;
+  max-width: 920px;
   margin: 0 auto;
   padding: 0 16px 40px;
   padding-top: env(safe-area-inset-top);
@@ -87,6 +87,39 @@ h2.sub { margin: 20px 0 8px; color: var(--muted); }
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 .panel.center { text-align: center; }
+
+/* Kategorie jako kolumny: 2 w wąskim oknie, 4 w szerokim */
+.cols { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (min-width: 720px) { .cols { grid-template-columns: repeat(4, 1fr); } }
+.col-card {
+  background: var(--card);
+  border-radius: 14px;
+  padding: 12px;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  border: 2px solid transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.col-card.sel { border-color: var(--primary); }
+.col-card strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.col-card small { color: var(--muted); font-size: 0.8rem; }
+.col-top { display: flex; align-items: center; justify-content: space-between; }
+.col-no {
+  background: var(--primary);
+  color: var(--primary-text);
+  border-radius: 99px;
+  min-width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.pick { width: 20px; height: 20px; accent-color: var(--primary); }
+.mix-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 
 .row { display: flex; gap: 8px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
@@ -275,13 +308,18 @@ const SPACING = 4; // po "Źle" fiszka wraca po 4 innych fiszkach
 let state = loadState();
 let view = { name: 'home' };
 let flipped = false;
+let selected = new Set(); // zaznaczone kategorie na ekranie głównym (kolumny)
 
 function loadState() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (s) return { categories: s.categories || [], settings: { ...APP_DEFAULTS, ...(s.settings || {}) } };
+    if (s) return {
+      categories: s.categories || [],
+      queues: s.queues || {},
+      settings: { ...APP_DEFAULTS, ...(s.settings || {}) },
+    };
   } catch (e) { /* uszkodzone dane – zaczynamy od zera */ }
-  return { categories: [], settings: { ...APP_DEFAULTS } };
+  return { categories: [], queues: {}, settings: { ...APP_DEFAULTS } };
 }
 function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -357,35 +395,42 @@ function toggleMusic() {
 }
 
 // ===== Logika nauki =====
-// Kolejka kategorii zawiera ID słówek. Poznane słówka lądują na końcu kolejki,
-// a słówka "Źle" wracają po SPACING innych fiszkach.
-function ensureQueue(c) {
-  const ids = c.words.map(w => w.id);
-  c.queue = (c.queue || []).filter(id => ids.includes(id));
-  ids.forEach(id => { if (!c.queue.includes(id)) c.queue.push(id); });
+// Sesja nauki może obejmować jedną kategorię albo kilka (mieszanka).
+// Każda kombinacja kategorii ma własną kolejkę postępu.
+// Poznane słówka lądują na końcu kolejki, a "Źle" wraca po SPACING fiszkach.
+function catsOf(ids) { return ids.map(cat).filter(Boolean); }
+function wordsOf(ids) { return catsOf(ids).flatMap(c => c.words); }
+function qKey(ids) { return ids.slice().sort().join('|'); }
+
+function ensureQueue(ids) {
+  const wids = wordsOf(ids).map(w => w.id);
+  const key = qKey(ids);
+  const q = (state.queues[key] || []).filter(id => wids.includes(id));
+  wids.forEach(id => { if (!q.includes(id)) q.push(id); });
+  state.queues[key] = q;
+  return q;
 }
-function nextWord(c) {
-  if (!c.words.some(w => !w.known)) return null;
+function nextWord(ids) {
+  const words = wordsOf(ids);
+  if (!words.some(w => !w.known)) return null;
+  const q = ensureQueue(ids);
   while (true) {
-    const w = c.words.find(x => x.id === c.queue[0]);
+    const w = words.find(x => x.id === q[0]);
     if (!w.known) return w;
-    c.queue.push(c.queue.shift());
+    q.push(q.shift());
   }
 }
-function curWord() {
-  const c = cat(view.id);
-  return c ? nextWord(c) : null;
-}
+function curWord() { return nextWord(view.ids); }
 function answer(good) {
-  const c = cat(view.id);
-  const w = nextWord(c);
+  const w = nextWord(view.ids);
   if (!w) return;
-  c.queue.shift();
+  const q = state.queues[qKey(view.ids)];
+  q.shift();
   if (good) {
     w.known = true;
-    c.queue.push(w.id);
+    q.push(w.id);
   } else {
-    c.queue.splice(Math.min(SPACING, c.queue.length), 0, w.id);
+    q.splice(Math.min(SPACING, q.length), 0, w.id);
   }
   save();
   flipped = false;
@@ -400,10 +445,10 @@ function flip() {
   document.querySelector('.answers').hidden = !flipped;
   speak(flipped ? w.pl : w.en, flipped ? 'pl-PL' : 'en-US');
 }
-function resetProgress(c) {
-  if (!confirm('Zacząć od nowa? Postęp w tej kategorii zostanie wyzerowany, słówka zostaną.')) return;
-  c.words.forEach(w => { w.known = false; });
-  c.queue = c.words.map(w => w.id);
+function resetProgress(ids) {
+  if (!confirm('Zacząć od nowa? Postęp w tej sesji zostanie wyzerowany, słówka zostaną.')) return;
+  wordsOf(ids).forEach(w => { w.known = false; });
+  state.queues[qKey(ids)] = wordsOf(ids).map(w => w.id);
   flipped = false;
   save();
   render();
@@ -433,13 +478,28 @@ function go(name, extra = {}) {
 }
 
 function renderHome() {
-  const list = state.categories.map(c => {
+  const cats = state.categories;
+  const cols = cats.map((c, i) => {
     const known = c.words.filter(w => w.known).length;
-    return `<li class="item" data-act="openCat" data-id="${c.id}">
-      <div><strong>${esc(c.name)}</strong><small>${c.words.length} słówek · ${known} poznanych</small></div>
-      <span class="chev">›</span>
-    </li>`;
+    const isSel = selected.has(c.id);
+    return `<div class="col-card ${isSel ? 'sel' : ''}" data-act="openCat" data-id="${c.id}">
+      <div class="col-top">
+        <span class="col-no">${i + 1}</span>
+        <input type="checkbox" class="pick" data-act="pick" data-id="${c.id}" ${isSel ? 'checked' : ''} aria-label="Zaznacz kategorię do mieszania">
+      </div>
+      <strong>${esc(c.name)}</strong>
+      <small>${c.words.length} słówek · ${known} poznanych</small>
+    </div>`;
   }).join('');
+
+  // Przyciski mieszania: pary kolumn (1+2, 3+4, ...) i wszystkie
+  let mixBtns = '';
+  for (let i = 0; i < cats.length; i += 2) {
+    const group = cats.slice(i, i + 2);
+    const label = group.length === 2 ? `${i + 1}+${i + 2}` : `${i + 1}`;
+    mixBtns += `<button class="btn small" data-act="mix" data-ids="${group.map(c => c.id).join(',')}">Mieszaj ${label}</button>`;
+  }
+  const selCount = selected.size;
 
   $app.innerHTML = topbar('Moje fiszki', '', '<button class="icon-btn" data-act="settings" aria-label="Ustawienia">⚙</button>') + `
     <section class="panel">
@@ -449,9 +509,14 @@ function renderHome() {
         <button class="btn primary">Dodaj</button>
       </form>
     </section>
-    ${state.categories.length
-      ? `<ul class="list">${list}</ul>`
-      : '<p class="empty">Nie masz jeszcze kategorii. Dodaj pierwszą powyżej.</p>'}`;
+    ${cats.length ? `
+    <section class="panel">
+      <h2>Mieszanie</h2>
+      <div class="mix-row">${mixBtns}${cats.length > 2 ? `<button class="btn small" data-act="mixAll">Mieszaj wszystkie</button>` : ''}</div>
+      <button class="btn primary big" data-act="mixSel" ${selCount ? '' : 'disabled'}>▶ Mieszaj zaznaczone (${selCount})</button>
+    </section>
+    <div class="cols">${cols}</div>`
+    : '<p class="empty">Nie masz jeszcze kategorii. Dodaj pierwszą powyżej.</p>'}`;
 }
 
 function renderCategory() {
@@ -466,7 +531,7 @@ function renderCategory() {
   $app.innerHTML = topbar(c.name, BACK_HOME,
     '<button class="icon-btn" data-act="delCat" aria-label="Usuń kategorię">🗑</button>') + `
     <section class="panel">
-      <button class="btn primary big" data-act="study" ${c.words.length ? '' : 'disabled'}>▶ Ucz się (${c.words.length} słówek)</button>
+      <button class="btn primary big" data-act="study" data-ids="${c.id}" ${c.words.length ? '' : 'disabled'}>▶ Ucz się (${c.words.length} słówek)</button>
     </section>
     <section class="panel">
       <h2>Dodaj słówka</h2>
@@ -483,16 +548,19 @@ function renderCategory() {
 }
 
 function renderStudy() {
-  const c = cat(view.id);
-  if (!c) return go('home');
-  ensureQueue(c);
-  const total = c.words.length;
-  const known = c.words.filter(w => w.known).length;
-  const w = nextWord(c);
+  const ids = view.ids;
+  const cats = catsOf(ids);
+  if (!cats.length) return go('home');
+  const words = wordsOf(ids);
+  const total = words.length;
+  const known = words.filter(w => w.known).length;
+  const w = nextWord(ids);
 
-  const head = topbar(c.name,
-    `<button class="icon-btn" data-act="openCat" data-id="${c.id}" aria-label="Wstecz">←</button>`,
-    '<button class="btn small ghost" data-act="reset">↻ Reset</button>');
+  const title = cats.length === 1 ? cats[0].name : 'Mieszanka: ' + cats.map(c => c.name).join(' + ');
+  const backAct = cats.length === 1
+    ? `<button class="icon-btn" data-act="openCat" data-id="${cats[0].id}" aria-label="Wstecz">←</button>`
+    : BACK_HOME;
+  const head = topbar(title, backAct, '<button class="btn small ghost" data-act="reset">↻ Reset</button>');
   const bar = `<div class="progress"><div style="width:${total ? (known / total) * 100 : 0}%"></div></div>
     <p class="meta">Poznane: ${known} / ${total}</p>`;
 
@@ -570,7 +638,15 @@ document.addEventListener('click', e => {
     case 'home': go('home'); break;
     case 'settings': go('settings'); break;
     case 'openCat': go('category', { id }); break;
-    case 'study': go('study', { id: view.id }); break;
+    case 'study': go('study', { ids: el.dataset.ids.split(',') }); break;
+    case 'mix': go('study', { ids: el.dataset.ids.split(',') }); break;
+    case 'mixAll': go('study', { ids: state.categories.map(c => c.id) }); break;
+    case 'mixSel': go('study', { ids: state.categories.map(c => c.id).filter(x => selected.has(x)) }); break;
+    case 'pick':
+      e.preventDefault(); // stan checkboxa ustawia render
+      selected.has(id) ? selected.delete(id) : selected.add(id);
+      renderHome();
+      break;
     case 'delCat':
       if (confirm('Usunąć kategorię razem ze wszystkimi słówkami?')) {
         state.categories = state.categories.filter(c => c.id !== view.id);
@@ -595,7 +671,7 @@ document.addEventListener('click', e => {
     }
     case 'good': answer(true); break;
     case 'bad': answer(false); break;
-    case 'reset': resetProgress(cat(view.id)); break;
+    case 'reset': resetProgress(view.ids); break;
     case 'theme':
       state.settings.theme = el.dataset.v;
       save();
@@ -614,7 +690,7 @@ document.addEventListener('submit', e => {
   if (f.dataset.form === 'cat') {
     const name = String(d.get('name')).trim();
     if (!name) return;
-    state.categories.push({ id: uid(), name, words: [], queue: [] });
+    state.categories.push({ id: uid(), name, words: [] });
     save();
     render();
   }
@@ -654,6 +730,9 @@ function applyTheme() {
 applyTheme();
 render();
 
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js');
+}
 
   </script>
   <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}</script>
