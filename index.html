@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="pl">
 <head>
   <meta charset="utf-8">
@@ -169,7 +169,7 @@ input[type="range"] {
 }
 .word strong { display: block; }
 .word span { color: var(--muted); }
-.word.known strong::after { content: " âś“"; color: var(--good); }
+.word.known strong::after { content: " ✓"; color: var(--good); }
 
 .empty { color: var(--muted); text-align: center; padding: 20px; }
 
@@ -270,7 +270,7 @@ input[type="range"] {
 // ===== Dane i zapis =====
 const KEY = 'fiszki.v1';
 const APP_DEFAULTS = { theme: 'light', musicOn: false, musicVol: 0.3, voiceVol: 1 };
-const SPACING = 4; // po "Ĺąle" fiszka wraca po 4 innych fiszkach
+const SPACING = 4; // po "Źle" fiszka wraca po 4 innych fiszkach
 
 let state = loadState();
 let view = { name: 'home' };
@@ -280,7 +280,7 @@ function loadState() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (s) return { categories: s.categories || [], settings: { ...APP_DEFAULTS, ...(s.settings || {}) } };
-  } catch (e) { /* uszkodzone dane â€“ zaczynamy od zera */ }
+  } catch (e) { /* uszkodzone dane – zaczynamy od zera */ }
   return { categories: [], settings: { ...APP_DEFAULTS } };
 }
 function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
@@ -290,7 +290,7 @@ function esc(s) {
 }
 function cat(id) { return state.categories.find(c => c.id === id); }
 
-// ===== Lektor (wbudowany syntezator mowy przeglÄ…darki) =====
+// ===== Lektor (wbudowany syntezator mowy przeglądarki) =====
 function speak(text, lang) {
   if (!('speechSynthesis' in window)) return;
   speechSynthesis.cancel();
@@ -305,7 +305,7 @@ function speak(text, lang) {
   speechSynthesis.speak(u);
 }
 
-// ===== Muzyka w tle (generowana w przeglÄ…darce, bez plikĂłw) =====
+// ===== Muzyka w tle (generowana w przeglądarce, bez plików) =====
 const CHORDS = [
   [261.63, 329.63, 392.0, 493.88],  // Cmaj7
   [220.0, 261.63, 329.63, 392.0],   // Am7
@@ -357,8 +357,8 @@ function toggleMusic() {
 }
 
 // ===== Logika nauki =====
-// Kolejka kategorii zawiera ID sĹ‚Ăłwek. Poznane sĹ‚Ăłwka lÄ…dujÄ… na koĹ„cu kolejki,
-// a sĹ‚Ăłwka "Ĺąle" wracajÄ… po SPACING innych fiszkach.
+// Kolejka kategorii zawiera ID słówek. Poznane słówka lądują na końcu kolejki,
+// a słówka "Źle" wracają po SPACING innych fiszkach.
 function ensureQueue(c) {
   const ids = c.words.map(w => w.id);
   c.queue = (c.queue || []).filter(id => ids.includes(id));
@@ -401,7 +401,7 @@ function flip() {
   speak(flipped ? w.pl : w.en, flipped ? 'pl-PL' : 'en-US');
 }
 function resetProgress(c) {
-  if (!confirm('ZaczÄ…Ä‡ od nowa? PostÄ™p w tej kategorii zostanie wyzerowany, sĹ‚Ăłwka zostanÄ….')) return;
+  if (!confirm('Zacząć od nowa? Postęp w tej kategorii zostanie wyzerowany, słówka zostaną.')) return;
   c.words.forEach(w => { w.known = false; });
   c.queue = c.words.map(w => w.id);
   flipped = false;
@@ -411,7 +411,7 @@ function resetProgress(c) {
 
 // ===== Widoki =====
 const $app = document.getElementById('app');
-const BACK_HOME = '<button class="icon-btn" data-act="home" aria-label="Wstecz">â†</button>';
+const BACK_HOME = '<button class="icon-btn" data-act="home" aria-label="Wstecz">←</button>';
 
 function topbar(title, left = '', right = '') {
   return `<header class="top"><div class="side">${left}</div><h1>${esc(title)}</h1><div class="side end">${right}</div></header>`;
@@ -436,12 +436,12 @@ function renderHome() {
   const list = state.categories.map(c => {
     const known = c.words.filter(w => w.known).length;
     return `<li class="item" data-act="openCat" data-id="${c.id}">
-      <div><strong>${esc(c.name)}</strong><small>${c.words.length} sĹ‚Ăłwek Â· ${known} poznanych</small></div>
-      <span class="chev">â€ş</span>
+      <div><strong>${esc(c.name)}</strong><small>${c.words.length} słówek · ${known} poznanych</small></div>
+      <span class="chev">›</span>
     </li>`;
   }).join('');
 
-  $app.innerHTML = topbar('Moje fiszki', '', '<button class="icon-btn" data-act="settings" aria-label="Ustawienia">âš™</button>') + `
+  $app.innerHTML = topbar('Moje fiszki', '', '<button class="icon-btn" data-act="settings" aria-label="Ustawienia">⚙</button>') + `
     <section class="panel">
       <h2>Nowa kategoria</h2>
       <form data-form="cat" class="row">
@@ -451,7 +451,7 @@ function renderHome() {
     </section>
     ${state.categories.length
       ? `<ul class="list">${list}</ul>`
-      : '<p class="empty">Nie masz jeszcze kategorii. Dodaj pierwszÄ… powyĹĽej.</p>'}`;
+      : '<p class="empty">Nie masz jeszcze kategorii. Dodaj pierwszą powyżej.</p>'}`;
 }
 
 function renderCategory() {
@@ -460,26 +460,26 @@ function renderCategory() {
   const words = c.words.map(w => `
     <li class="word ${w.known ? 'known' : ''}">
       <div><strong>${esc(w.en)}</strong><span>${esc(w.pl)}</span></div>
-      <button class="icon-btn small" data-act="delWord" data-id="${w.id}" aria-label="UsuĹ„ sĹ‚Ăłwko">đź—‘</button>
+      <button class="icon-btn small" data-act="delWord" data-id="${w.id}" aria-label="Usuń słówko">🗑</button>
     </li>`).join('');
 
   $app.innerHTML = topbar(c.name, BACK_HOME,
-    '<button class="icon-btn" data-act="delCat" aria-label="UsuĹ„ kategoriÄ™">đź—‘</button>') + `
+    '<button class="icon-btn" data-act="delCat" aria-label="Usuń kategorię">🗑</button>') + `
     <section class="panel">
-      <button class="btn primary big" data-act="study" ${c.words.length ? '' : 'disabled'}>â–¶ Ucz siÄ™ (${c.words.length} sĹ‚Ăłwek)</button>
+      <button class="btn primary big" data-act="study" ${c.words.length ? '' : 'disabled'}>▶ Ucz się (${c.words.length} słówek)</button>
     </section>
     <section class="panel">
-      <h2>Dodaj sĹ‚Ăłwka</h2>
+      <h2>Dodaj słówka</h2>
       <form data-form="word" class="stack">
         <input name="en" placeholder="Po angielsku, np. apple" required maxlength="100" autocomplete="off">
-        <input name="pl" placeholder="Po polsku, np. jabĹ‚ko" required maxlength="100" autocomplete="off">
-        <button class="btn primary">Dodaj sĹ‚Ăłwko</button>
+        <input name="pl" placeholder="Po polsku, np. jabłko" required maxlength="100" autocomplete="off">
+        <button class="btn primary">Dodaj słówko</button>
       </form>
     </section>
-    <h2 class="sub">SĹ‚Ăłwka w kategorii</h2>
+    <h2 class="sub">Słówka w kategorii</h2>
     ${words
       ? `<ul class="list">${words}</ul>`
-      : '<p class="empty">Brak sĹ‚Ăłwek. Dodaj kilkanaĹ›cie, ĹĽeby zaczÄ…Ä‡ pierwszÄ… lekcjÄ™.</p>'}`;
+      : '<p class="empty">Brak słówek. Dodaj kilkanaście, żeby zacząć pierwszą lekcję.</p>'}`;
 }
 
 function renderStudy() {
@@ -491,17 +491,17 @@ function renderStudy() {
   const w = nextWord(c);
 
   const head = topbar(c.name,
-    `<button class="icon-btn" data-act="openCat" data-id="${c.id}" aria-label="Wstecz">â†</button>`,
-    '<button class="btn small ghost" data-act="reset">â†» Reset</button>');
+    `<button class="icon-btn" data-act="openCat" data-id="${c.id}" aria-label="Wstecz">←</button>`,
+    '<button class="btn small ghost" data-act="reset">↻ Reset</button>');
   const bar = `<div class="progress"><div style="width:${total ? (known / total) * 100 : 0}%"></div></div>
     <p class="meta">Poznane: ${known} / ${total}</p>`;
 
   if (!w) {
     $app.innerHTML = head + bar + `
       <section class="panel center">
-        <div class="big-emoji">đźŽ‰</div>
-        <h2>Lekcja zakoĹ„czona!</h2>
-        <p class="meta">Wszystkie sĹ‚Ăłwka poznane.</p>
+        <div class="big-emoji">🎉</div>
+        <h2>Lekcja zakończona!</h2>
+        <p class="meta">Wszystkie słówka poznane.</p>
         <button class="btn primary" data-act="reset">Zacznij od nowa</button>
       </section>`;
     return;
@@ -516,12 +516,12 @@ function renderStudy() {
             <div class="face back"><span>${esc(w.pl)}</span></div>
           </div>
         </div>
-        <button class="icon-btn sound" data-act="sayEn" aria-label="PosĹ‚uchaj wymowy">đź”Š</button>
+        <button class="icon-btn sound" data-act="sayEn" aria-label="Posłuchaj wymowy">🔊</button>
       </div>
-      <p class="hint" ${flipped ? 'hidden' : ''}>Kliknij fiszkÄ™, aby jÄ… odwrĂłciÄ‡</p>
+      <p class="hint" ${flipped ? 'hidden' : ''}>Kliknij fiszkę, aby ją odwrócić</p>
       <div class="answers" ${flipped ? '' : 'hidden'}>
-        <button class="btn bad" data-act="bad">âś— Ĺąle</button>
-        <button class="btn good" data-act="good">âś“ Dobrze</button>
+        <button class="btn bad" data-act="bad">✗ Źle</button>
+        <button class="btn good" data-act="good">✓ Dobrze</button>
       </div>
     </div>`;
 
@@ -535,31 +535,31 @@ function renderSettings() {
   const voicePct = Math.round(s.voiceVol * 100);
   $app.innerHTML = topbar('Ustawienia', BACK_HOME) + `
     <section class="panel">
-      <h2>WyglÄ…d</h2>
+      <h2>Wygląd</h2>
       <div class="seg">
-        <button data-act="theme" data-v="light" class="${s.theme === 'light' ? 'on' : ''}">â€ď¸Ź Jasny</button>
-        <button data-act="theme" data-v="dark" class="${s.theme === 'dark' ? 'on' : ''}">đźŚ™ Ciemny</button>
+        <button data-act="theme" data-v="light" class="${s.theme === 'light' ? 'on' : ''}">☀️ Jasny</button>
+        <button data-act="theme" data-v="dark" class="${s.theme === 'dark' ? 'on' : ''}">🌙 Ciemny</button>
       </div>
     </section>
     <section class="panel">
       <h2>Muzyka w tle</h2>
-      <button class="btn ${s.musicOn ? 'primary' : ''}" data-act="musicToggle">${s.musicOn ? 'âŹ¸ WyĹ‚Ä…cz muzykÄ™' : 'â–¶ WĹ‚Ä…cz muzykÄ™'}</button>
+      <button class="btn ${s.musicOn ? 'primary' : ''}" data-act="musicToggle">${s.musicOn ? '⏸ Wyłącz muzykę' : '▶ Włącz muzykę'}</button>
       <label class="slider">
-        <span>GĹ‚oĹ›noĹ›Ä‡ muzyki <output>${musicPct}%</output></span>
+        <span>Głośność muzyki <output>${musicPct}%</output></span>
         <input type="range" min="0" max="100" value="${musicPct}" data-setting="musicVol">
       </label>
     </section>
     <section class="panel">
       <h2>Lektor</h2>
       <label class="slider">
-        <span>GĹ‚oĹ›noĹ›Ä‡ lektora <output>${voicePct}%</output></span>
+        <span>Głośność lektora <output>${voicePct}%</output></span>
         <input type="range" min="0" max="100" value="${voicePct}" data-setting="voiceVol">
       </label>
-      <button class="btn" data-act="testVoice">đź”Š Przetestuj lektora</button>
+      <button class="btn" data-act="testVoice">🔊 Przetestuj lektora</button>
     </section>`;
 }
 
-// ===== ObsĹ‚uga zdarzeĹ„ =====
+// ===== Obsługa zdarzeń =====
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled) return;
@@ -572,7 +572,7 @@ document.addEventListener('click', e => {
     case 'openCat': go('category', { id }); break;
     case 'study': go('study', { id: view.id }); break;
     case 'delCat':
-      if (confirm('UsunÄ…Ä‡ kategoriÄ™ razem ze wszystkimi sĹ‚Ăłwkami?')) {
+      if (confirm('Usunąć kategorię razem ze wszystkimi słówkami?')) {
         state.categories = state.categories.filter(c => c.id !== view.id);
         save();
         go('home');
@@ -580,7 +580,7 @@ document.addEventListener('click', e => {
       break;
     case 'delWord': {
       const c = cat(view.id);
-      if (confirm('UsunÄ…Ä‡ to sĹ‚Ăłwko?')) {
+      if (confirm('Usunąć to słówko?')) {
         c.words = c.words.filter(w => w.id !== id);
         save();
         render();
@@ -639,7 +639,7 @@ document.addEventListener('input', e => {
   if (el.dataset.setting === 'musicVol' && music.master) music.master.gain.value = v;
 });
 
-// Muzyka startuje dopiero po pierwszym dotkniÄ™ciu (wymĂłg przeglÄ…darek)
+// Muzyka startuje dopiero po pierwszym dotknięciu (wymóg przeglądarek)
 document.addEventListener('pointerdown', () => {
   if (state.settings.musicOn && !music.timer) musicStart();
 });
@@ -659,4 +659,3 @@ render();
   <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}</script>
 </body>
 </html>
-
