@@ -1,0 +1,662 @@
+﻿<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Fiszki</title>
+  <meta name="theme-color" content="#4f46e5">
+  <style>
+:root {
+  --bg: #f4f4fb;
+  --card: #ffffff;
+  --text: #1e1b4b;
+  --muted: #6b7280;
+  --primary: #4f46e5;
+  --primary-text: #ffffff;
+  --good: #16a34a;
+  --bad: #dc2626;
+  --border: #e5e7eb;
+  --face: #4f46e5;
+  --face-text: #ffffff;
+}
+
+[data-theme="dark"] {
+  --bg: #0f172a;
+  --card: #1e293b;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --primary: #818cf8;
+  --primary-text: #0f172a;
+  --good: #22c55e;
+  --bad: #f87171;
+  --border: #334155;
+  --face: #312e81;
+  --face-text: #e0e7ff;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#app {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 0 16px 40px;
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Top bar */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  background: var(--bg);
+}
+.top h1 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.25rem;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side { min-width: 44px; display: flex; }
+.side.end { justify-content: flex-end; }
+
+h2 { font-size: 1rem; margin: 0 0 10px; }
+h2.sub { margin: 20px 0 8px; color: var(--muted); }
+
+.panel {
+  background: var(--card);
+  border-radius: 16px;
+  padding: 16px;
+  margin: 12px 0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+.panel.center { text-align: center; }
+
+.row { display: flex; gap: 8px; }
+.stack { display: flex; flex-direction: column; gap: 8px; }
+
+input {
+  font: inherit;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  flex: 1;
+  min-width: 0;
+}
+input[type="range"] {
+  padding: 0;
+  width: 100%;
+  accent-color: var(--primary);
+}
+
+.btn {
+  font: inherit;
+  font-weight: 600;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--border);
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn.primary { background: var(--primary); color: var(--primary-text); }
+.btn.big { width: 100%; padding: 16px; font-size: 1.1rem; }
+.btn.small { padding: 8px 12px; font-size: 0.9rem; }
+.btn.ghost { background: transparent; border: 1px solid var(--border); }
+.btn.good { background: var(--good); color: #fff; }
+.btn.bad { background: var(--bad); color: #fff; }
+
+.icon-btn {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 1.3rem;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.icon-btn:active { background: var(--border); }
+.icon-btn.small { width: 36px; height: 36px; font-size: 1rem; }
+
+/* Lists */
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.item {
+  background: var(--card);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+.item strong { display: block; font-size: 1.05rem; }
+.item small { font-size: 0.85rem; color: var(--muted); }
+.chev { font-size: 1.6rem; color: var(--muted); }
+
+.word {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.word strong { display: block; }
+.word span { color: var(--muted); }
+.word.known strong::after { content: " âś“"; color: var(--good); }
+
+.empty { color: var(--muted); text-align: center; padding: 20px; }
+
+/* Progress */
+.progress { height: 8px; background: var(--border); border-radius: 99px; overflow: hidden; margin: 4px 0; }
+.progress div { height: 100%; background: var(--good); transition: width 0.4s; }
+.meta { font-size: 0.9rem; text-align: center; color: var(--muted); margin: 6px 0 0; }
+
+/* Study */
+.study {
+  margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+.card-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  justify-content: center;
+}
+.card {
+  perspective: 1000px;
+  flex: 1;
+  max-width: 420px;
+  height: 280px;
+  cursor: pointer;
+  user-select: none;
+}
+.card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+  transform-style: preserve-3d;
+}
+.card.flipped .card-inner { transform: rotateY(180deg); }
+.face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  border-radius: 22px;
+  font-size: 2rem;
+  font-weight: 700;
+  text-align: center;
+  word-break: break-word;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+}
+.front { background: var(--face); color: var(--face-text); }
+.back {
+  background: var(--card);
+  color: var(--text);
+  transform: rotateY(180deg);
+  border: 2px solid var(--good);
+}
+.sound {
+  background: var(--card);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  font-size: 1.5rem;
+  width: 52px;
+  height: 52px;
+}
+.answers { display: flex; gap: 12px; width: 100%; max-width: 420px; }
+.answers .btn { flex: 1; padding: 16px; font-size: 1.1rem; }
+.hint { color: var(--muted); margin: 0; }
+.big-emoji { font-size: 3rem; }
+
+/* Settings */
+.seg { display: flex; gap: 8px; }
+.seg button {
+  flex: 1;
+  padding: 12px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.seg button.on { border-color: var(--primary); background: var(--primary); color: var(--primary-text); }
+.slider { display: flex; flex-direction: column; gap: 6px; margin: 14px 0; }
+.slider span { display: flex; justify-content: space-between; }
+.slider output { color: var(--muted); }
+.panel .btn { margin-top: 4px; }
+
+  </style>
+</head>
+<body>
+  <main id="app"></main>
+  <script>
+// ===== Dane i zapis =====
+const KEY = 'fiszki.v1';
+const APP_DEFAULTS = { theme: 'light', musicOn: false, musicVol: 0.3, voiceVol: 1 };
+const SPACING = 4; // po "Ĺąle" fiszka wraca po 4 innych fiszkach
+
+let state = loadState();
+let view = { name: 'home' };
+let flipped = false;
+
+function loadState() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (s) return { categories: s.categories || [], settings: { ...APP_DEFAULTS, ...(s.settings || {}) } };
+  } catch (e) { /* uszkodzone dane â€“ zaczynamy od zera */ }
+  return { categories: [], settings: { ...APP_DEFAULTS } };
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function cat(id) { return state.categories.find(c => c.id === id); }
+
+// ===== Lektor (wbudowany syntezator mowy przeglÄ…darki) =====
+function speak(text, lang) {
+  if (!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang;
+  u.rate = 0.9;
+  u.volume = state.settings.voiceVol;
+  const voices = speechSynthesis.getVoices();
+  const voice = voices.find(v => v.lang.replace('_', '-').startsWith(lang) && /natural|google|premium|enhanced/i.test(v.name))
+    || voices.find(v => v.lang.startsWith(lang.slice(0, 2)));
+  if (voice) u.voice = voice;
+  speechSynthesis.speak(u);
+}
+
+// ===== Muzyka w tle (generowana w przeglÄ…darce, bez plikĂłw) =====
+const CHORDS = [
+  [261.63, 329.63, 392.0, 493.88],  // Cmaj7
+  [220.0, 261.63, 329.63, 392.0],   // Am7
+  [174.61, 220.0, 261.63, 329.63],  // Fmaj7
+  [196.0, 246.94, 293.66, 349.23],  // G7
+];
+const music = { ctx: null, master: null, timer: null, idx: 0 };
+
+function playChord() {
+  const t = music.ctx.currentTime;
+  const freqs = CHORDS[music.idx++ % CHORDS.length];
+  freqs.forEach((f, i) => {
+    const osc = music.ctx.createOscillator();
+    const gain = music.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = f;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.12, t + 1.2);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 4);
+    osc.connect(gain);
+    gain.connect(music.master);
+    osc.start(t + i * 0.05);
+    osc.stop(t + 4.1);
+  });
+}
+function musicStart() {
+  if (!music.ctx) {
+    music.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    music.master = music.ctx.createGain();
+    music.master.connect(music.ctx.destination);
+  }
+  music.master.gain.value = state.settings.musicVol;
+  music.ctx.resume();
+  if (!music.timer) {
+    playChord();
+    music.timer = setInterval(playChord, 4000);
+  }
+}
+function musicStop() {
+  clearInterval(music.timer);
+  music.timer = null;
+  if (music.ctx) music.ctx.suspend();
+}
+function toggleMusic() {
+  state.settings.musicOn = !state.settings.musicOn;
+  save();
+  state.settings.musicOn ? musicStart() : musicStop();
+  renderSettings();
+}
+
+// ===== Logika nauki =====
+// Kolejka kategorii zawiera ID sĹ‚Ăłwek. Poznane sĹ‚Ăłwka lÄ…dujÄ… na koĹ„cu kolejki,
+// a sĹ‚Ăłwka "Ĺąle" wracajÄ… po SPACING innych fiszkach.
+function ensureQueue(c) {
+  const ids = c.words.map(w => w.id);
+  c.queue = (c.queue || []).filter(id => ids.includes(id));
+  ids.forEach(id => { if (!c.queue.includes(id)) c.queue.push(id); });
+}
+function nextWord(c) {
+  if (!c.words.some(w => !w.known)) return null;
+  while (true) {
+    const w = c.words.find(x => x.id === c.queue[0]);
+    if (!w.known) return w;
+    c.queue.push(c.queue.shift());
+  }
+}
+function curWord() {
+  const c = cat(view.id);
+  return c ? nextWord(c) : null;
+}
+function answer(good) {
+  const c = cat(view.id);
+  const w = nextWord(c);
+  if (!w) return;
+  c.queue.shift();
+  if (good) {
+    w.known = true;
+    c.queue.push(w.id);
+  } else {
+    c.queue.splice(Math.min(SPACING, c.queue.length), 0, w.id);
+  }
+  save();
+  flipped = false;
+  render();
+}
+function flip() {
+  const w = curWord();
+  if (!w) return;
+  flipped = !flipped;
+  document.querySelector('.card').classList.toggle('flipped', flipped);
+  document.querySelector('.hint').hidden = flipped;
+  document.querySelector('.answers').hidden = !flipped;
+  speak(flipped ? w.pl : w.en, flipped ? 'pl-PL' : 'en-US');
+}
+function resetProgress(c) {
+  if (!confirm('ZaczÄ…Ä‡ od nowa? PostÄ™p w tej kategorii zostanie wyzerowany, sĹ‚Ăłwka zostanÄ….')) return;
+  c.words.forEach(w => { w.known = false; });
+  c.queue = c.words.map(w => w.id);
+  flipped = false;
+  save();
+  render();
+}
+
+// ===== Widoki =====
+const $app = document.getElementById('app');
+const BACK_HOME = '<button class="icon-btn" data-act="home" aria-label="Wstecz">â†</button>';
+
+function topbar(title, left = '', right = '') {
+  return `<header class="top"><div class="side">${left}</div><h1>${esc(title)}</h1><div class="side end">${right}</div></header>`;
+}
+
+function render() {
+  if (view.name === 'home') renderHome();
+  else if (view.name === 'category') renderCategory();
+  else if (view.name === 'study') renderStudy();
+  else if (view.name === 'settings') renderSettings();
+  window.scrollTo(0, 0);
+}
+
+function go(name, extra = {}) {
+  view = { name, ...extra };
+  flipped = false;
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  render();
+}
+
+function renderHome() {
+  const list = state.categories.map(c => {
+    const known = c.words.filter(w => w.known).length;
+    return `<li class="item" data-act="openCat" data-id="${c.id}">
+      <div><strong>${esc(c.name)}</strong><small>${c.words.length} sĹ‚Ăłwek Â· ${known} poznanych</small></div>
+      <span class="chev">â€ş</span>
+    </li>`;
+  }).join('');
+
+  $app.innerHTML = topbar('Moje fiszki', '', '<button class="icon-btn" data-act="settings" aria-label="Ustawienia">âš™</button>') + `
+    <section class="panel">
+      <h2>Nowa kategoria</h2>
+      <form data-form="cat" class="row">
+        <input name="name" placeholder="np. Przedmioty szkolne" maxlength="40" required autocomplete="off">
+        <button class="btn primary">Dodaj</button>
+      </form>
+    </section>
+    ${state.categories.length
+      ? `<ul class="list">${list}</ul>`
+      : '<p class="empty">Nie masz jeszcze kategorii. Dodaj pierwszÄ… powyĹĽej.</p>'}`;
+}
+
+function renderCategory() {
+  const c = cat(view.id);
+  if (!c) return go('home');
+  const words = c.words.map(w => `
+    <li class="word ${w.known ? 'known' : ''}">
+      <div><strong>${esc(w.en)}</strong><span>${esc(w.pl)}</span></div>
+      <button class="icon-btn small" data-act="delWord" data-id="${w.id}" aria-label="UsuĹ„ sĹ‚Ăłwko">đź—‘</button>
+    </li>`).join('');
+
+  $app.innerHTML = topbar(c.name, BACK_HOME,
+    '<button class="icon-btn" data-act="delCat" aria-label="UsuĹ„ kategoriÄ™">đź—‘</button>') + `
+    <section class="panel">
+      <button class="btn primary big" data-act="study" ${c.words.length ? '' : 'disabled'}>â–¶ Ucz siÄ™ (${c.words.length} sĹ‚Ăłwek)</button>
+    </section>
+    <section class="panel">
+      <h2>Dodaj sĹ‚Ăłwka</h2>
+      <form data-form="word" class="stack">
+        <input name="en" placeholder="Po angielsku, np. apple" required maxlength="100" autocomplete="off">
+        <input name="pl" placeholder="Po polsku, np. jabĹ‚ko" required maxlength="100" autocomplete="off">
+        <button class="btn primary">Dodaj sĹ‚Ăłwko</button>
+      </form>
+    </section>
+    <h2 class="sub">SĹ‚Ăłwka w kategorii</h2>
+    ${words
+      ? `<ul class="list">${words}</ul>`
+      : '<p class="empty">Brak sĹ‚Ăłwek. Dodaj kilkanaĹ›cie, ĹĽeby zaczÄ…Ä‡ pierwszÄ… lekcjÄ™.</p>'}`;
+}
+
+function renderStudy() {
+  const c = cat(view.id);
+  if (!c) return go('home');
+  ensureQueue(c);
+  const total = c.words.length;
+  const known = c.words.filter(w => w.known).length;
+  const w = nextWord(c);
+
+  const head = topbar(c.name,
+    `<button class="icon-btn" data-act="openCat" data-id="${c.id}" aria-label="Wstecz">â†</button>`,
+    '<button class="btn small ghost" data-act="reset">â†» Reset</button>');
+  const bar = `<div class="progress"><div style="width:${total ? (known / total) * 100 : 0}%"></div></div>
+    <p class="meta">Poznane: ${known} / ${total}</p>`;
+
+  if (!w) {
+    $app.innerHTML = head + bar + `
+      <section class="panel center">
+        <div class="big-emoji">đźŽ‰</div>
+        <h2>Lekcja zakoĹ„czona!</h2>
+        <p class="meta">Wszystkie sĹ‚Ăłwka poznane.</p>
+        <button class="btn primary" data-act="reset">Zacznij od nowa</button>
+      </section>`;
+    return;
+  }
+
+  $app.innerHTML = head + bar + `
+    <div class="study">
+      <div class="card-row">
+        <div class="card" data-act="flip">
+          <div class="card-inner">
+            <div class="face front"><span>${esc(w.en)}</span></div>
+            <div class="face back"><span>${esc(w.pl)}</span></div>
+          </div>
+        </div>
+        <button class="icon-btn sound" data-act="sayEn" aria-label="PosĹ‚uchaj wymowy">đź”Š</button>
+      </div>
+      <p class="hint" ${flipped ? 'hidden' : ''}>Kliknij fiszkÄ™, aby jÄ… odwrĂłciÄ‡</p>
+      <div class="answers" ${flipped ? '' : 'hidden'}>
+        <button class="btn bad" data-act="bad">âś— Ĺąle</button>
+        <button class="btn good" data-act="good">âś“ Dobrze</button>
+      </div>
+    </div>`;
+
+  if (flipped) document.querySelector('.card').classList.add('flipped');
+  else speak(w.en, 'en-US');
+}
+
+function renderSettings() {
+  const s = state.settings;
+  const musicPct = Math.round(s.musicVol * 100);
+  const voicePct = Math.round(s.voiceVol * 100);
+  $app.innerHTML = topbar('Ustawienia', BACK_HOME) + `
+    <section class="panel">
+      <h2>WyglÄ…d</h2>
+      <div class="seg">
+        <button data-act="theme" data-v="light" class="${s.theme === 'light' ? 'on' : ''}">â€ď¸Ź Jasny</button>
+        <button data-act="theme" data-v="dark" class="${s.theme === 'dark' ? 'on' : ''}">đźŚ™ Ciemny</button>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>Muzyka w tle</h2>
+      <button class="btn ${s.musicOn ? 'primary' : ''}" data-act="musicToggle">${s.musicOn ? 'âŹ¸ WyĹ‚Ä…cz muzykÄ™' : 'â–¶ WĹ‚Ä…cz muzykÄ™'}</button>
+      <label class="slider">
+        <span>GĹ‚oĹ›noĹ›Ä‡ muzyki <output>${musicPct}%</output></span>
+        <input type="range" min="0" max="100" value="${musicPct}" data-setting="musicVol">
+      </label>
+    </section>
+    <section class="panel">
+      <h2>Lektor</h2>
+      <label class="slider">
+        <span>GĹ‚oĹ›noĹ›Ä‡ lektora <output>${voicePct}%</output></span>
+        <input type="range" min="0" max="100" value="${voicePct}" data-setting="voiceVol">
+      </label>
+      <button class="btn" data-act="testVoice">đź”Š Przetestuj lektora</button>
+    </section>`;
+}
+
+// ===== ObsĹ‚uga zdarzeĹ„ =====
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el || el.disabled) return;
+  const act = el.dataset.act;
+  const id = el.dataset.id;
+
+  switch (act) {
+    case 'home': go('home'); break;
+    case 'settings': go('settings'); break;
+    case 'openCat': go('category', { id }); break;
+    case 'study': go('study', { id: view.id }); break;
+    case 'delCat':
+      if (confirm('UsunÄ…Ä‡ kategoriÄ™ razem ze wszystkimi sĹ‚Ăłwkami?')) {
+        state.categories = state.categories.filter(c => c.id !== view.id);
+        save();
+        go('home');
+      }
+      break;
+    case 'delWord': {
+      const c = cat(view.id);
+      if (confirm('UsunÄ…Ä‡ to sĹ‚Ăłwko?')) {
+        c.words = c.words.filter(w => w.id !== id);
+        save();
+        render();
+      }
+      break;
+    }
+    case 'flip': flip(); break;
+    case 'sayEn': {
+      const w = curWord();
+      if (w) speak(w.en, 'en-US');
+      break;
+    }
+    case 'good': answer(true); break;
+    case 'bad': answer(false); break;
+    case 'reset': resetProgress(cat(view.id)); break;
+    case 'theme':
+      state.settings.theme = el.dataset.v;
+      save();
+      applyTheme();
+      renderSettings();
+      break;
+    case 'musicToggle': toggleMusic(); break;
+    case 'testVoice': speak('Hello! This is a voice test.', 'en-US'); break;
+  }
+});
+
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target;
+  const d = new FormData(f);
+  if (f.dataset.form === 'cat') {
+    const name = String(d.get('name')).trim();
+    if (!name) return;
+    state.categories.push({ id: uid(), name, words: [], queue: [] });
+    save();
+    render();
+  }
+  if (f.dataset.form === 'word') {
+    const en = String(d.get('en')).trim();
+    const pl = String(d.get('pl')).trim();
+    if (!en || !pl) return;
+    cat(view.id).words.push({ id: uid(), en, pl, known: false });
+    save();
+    render();
+    document.querySelector('[name=en]').focus();
+  }
+});
+
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (!el.dataset.setting) return;
+  const v = el.value / 100;
+  state.settings[el.dataset.setting] = v;
+  save();
+  el.closest('label').querySelector('output').textContent = el.value + '%';
+  if (el.dataset.setting === 'musicVol' && music.master) music.master.gain.value = v;
+});
+
+// Muzyka startuje dopiero po pierwszym dotkniÄ™ciu (wymĂłg przeglÄ…darek)
+document.addEventListener('pointerdown', () => {
+  if (state.settings.musicOn && !music.timer) musicStart();
+});
+
+// ===== Start =====
+function applyTheme() {
+  document.documentElement.dataset.theme = state.settings.theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = state.settings.theme === 'dark' ? '#0f172a' : '#4f46e5';
+}
+
+applyTheme();
+render();
+
+
+  </script>
+  <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}</script>
+</body>
+</html>
+
